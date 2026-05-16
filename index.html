@@ -1,0 +1,832 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Côté Plage · Admin Complet — Sorel</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;1,300;1,400&family=Jost:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --sand: #f5f0e8; --sand-dark: #e8e0d0; --ocean: #1a3a4a; --ocean-mid: #2a5568;
+    --gold: #c9a96e; --gold-light: #e8d5b0; --text: #2c2c2c; --text-light: #6b6b6b;
+    --white: #ffffff; --admin-bg: #0f1923; --admin-panel: #182535;
+    --admin-border: #2a3f52; --admin-accent: #c9a96e;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { font-family:'Jost',sans-serif; font-weight:300; background:var(--sand); }
+
+  /* ── ADMIN TOGGLE ── */
+  #adminToggle {
+    position:fixed; bottom:24px; right:24px; z-index:9999;
+    background:var(--admin-bg); color:var(--gold); border:1px solid var(--admin-border);
+    border-radius:50px; padding:12px 20px; font-family:'Jost',sans-serif; font-size:12px;
+    letter-spacing:0.15em; text-transform:uppercase; cursor:pointer;
+    display:flex; align-items:center; gap:8px;
+    box-shadow:0 4px 20px rgba(0,0,0,0.3); transition:all 0.2s;
+  }
+  #adminToggle:hover { background:#1a2d42; }
+  #adminToggle .dot { width:8px; height:8px; border-radius:50%; background:var(--gold); animation:pulse 2s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+
+  /* ── ADMIN PANEL ── */
+  #adminPanel {
+    position:fixed; top:0; right:0; width:420px; height:100vh;
+    background:var(--admin-bg); border-left:1px solid var(--admin-border);
+    z-index:9998; overflow-y:auto; transform:translateX(100%);
+    transition:transform 0.35s cubic-bezier(0.4,0,0.2,1);
+    scrollbar-width:thin; scrollbar-color:var(--admin-border) transparent;
+  }
+  #adminPanel.open { transform:translateX(0); }
+
+  .admin-header {
+    padding:24px 24px 16px; border-bottom:1px solid var(--admin-border);
+    position:sticky; top:0; background:var(--admin-bg); z-index:1;
+  }
+  .admin-header-top { display:flex; justify-content:space-between; align-items:center; margin-bottom:4px; }
+  .admin-brand { font-size:10px; letter-spacing:0.3em; text-transform:uppercase; color:var(--gold); }
+  .admin-close { background:none; border:none; color:var(--text-light); font-size:20px; cursor:pointer; padding:4px; }
+  .admin-close:hover { color:white; }
+  .admin-title { font-family:'Cormorant Garamond',serif; font-size:22px; color:white; font-weight:300; }
+
+  /* Tabs inside admin */
+  .admin-tabs {
+    display:flex; border-bottom:1px solid var(--admin-border);
+    overflow-x:auto; scrollbar-width:none;
+  }
+  .admin-tabs::-webkit-scrollbar { display:none; }
+  .admin-tab {
+    flex:0 0 auto; padding:12px 16px; font-size:10px; letter-spacing:0.15em;
+    text-transform:uppercase; cursor:pointer; border:none; background:none;
+    color:rgba(255,255,255,0.35); border-bottom:2px solid transparent;
+    transition:all 0.2s; white-space:nowrap; font-family:'Jost',sans-serif;
+  }
+  .admin-tab.active { color:var(--gold); border-bottom-color:var(--gold); }
+  .admin-tab:hover { color:rgba(255,255,255,0.7); }
+
+  .admin-page { display:none; padding:0 0 24px; }
+  .admin-page.active { display:block; }
+
+  .admin-section { padding:20px 24px; border-bottom:1px solid var(--admin-border); }
+  .admin-section-title {
+    font-size:10px; letter-spacing:0.25em; text-transform:uppercase; color:var(--gold);
+    margin-bottom:16px; display:flex; align-items:center; gap:8px;
+  }
+  .admin-section-title::after { content:''; flex:1; height:1px; background:var(--admin-border); }
+
+  .field-group { margin-bottom:13px; }
+  .field-group:last-child { margin-bottom:0; }
+  .field-label { font-size:11px; color:rgba(255,255,255,0.4); margin-bottom:5px; letter-spacing:0.04em; }
+  .field-input {
+    width:100%; background:var(--admin-panel); border:1px solid var(--admin-border);
+    border-radius:4px; padding:9px 12px; color:white; font-family:'Jost',sans-serif;
+    font-size:13px; font-weight:300; outline:none; transition:border-color 0.2s;
+  }
+  .field-input:focus { border-color:var(--gold); }
+  .field-input::placeholder { color:rgba(255,255,255,0.18); }
+  textarea.field-input { resize:vertical; min-height:72px; line-height:1.5; }
+
+  .field-row { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+
+  /* Amenity editor */
+  .amenity-editor { display:flex; flex-direction:column; gap:8px; }
+  .amenity-row {
+    display:grid; grid-template-columns:40px 1fr 1fr auto; gap:6px; align-items:center;
+  }
+  .amenity-row .field-input { padding:7px 10px; font-size:12px; }
+  .del-btn {
+    background:rgba(220,80,80,0.15); border:1px solid rgba(220,80,80,0.3);
+    color:rgba(220,100,100,0.8); border-radius:3px; padding:6px 8px; cursor:pointer;
+    font-size:12px; font-family:'Jost',sans-serif;
+  }
+  .del-btn:hover { background:rgba(220,80,80,0.25); }
+  .add-btn {
+    margin-top:8px; width:100%; padding:9px; background:rgba(201,169,110,0.1);
+    border:1px dashed rgba(201,169,110,0.4); border-radius:4px; color:var(--gold);
+    font-size:11px; letter-spacing:0.1em; text-transform:uppercase; cursor:pointer;
+    font-family:'Jost',sans-serif;
+  }
+  .add-btn:hover { background:rgba(201,169,110,0.18); }
+
+  /* Rules editor */
+  .rules-editor { display:flex; flex-direction:column; gap:8px; }
+  .rule-editor-row { display:grid; grid-template-columns:40px 1fr auto; gap:6px; align-items:start; }
+  .rule-editor-row textarea.field-input { min-height:56px; font-size:12px; padding:7px 10px; }
+  .rule-editor-row .field-input { padding:7px 10px; font-size:12px; }
+
+  /* Checkout editor */
+  .checkout-editor { display:flex; flex-direction:column; gap:8px; }
+  .checkout-row { display:grid; grid-template-columns:1fr auto; gap:6px; align-items:center; }
+  .checkout-row .field-input { font-size:12px; padding:7px 10px; }
+
+  /* Steps editor */
+  .steps-editor { display:flex; flex-direction:column; gap:10px; }
+  .step-editor-item { background:rgba(255,255,255,0.04); border-radius:4px; padding:12px; border:1px solid var(--admin-border); }
+  .step-editor-item .field-group { margin-bottom:8px; }
+
+  .admin-apply {
+    margin:20px 24px 0; width:calc(100% - 48px); padding:13px;
+    background:var(--gold); color:var(--ocean); border:none; border-radius:4px;
+    font-family:'Jost',sans-serif; font-size:12px; font-weight:500;
+    letter-spacing:0.2em; text-transform:uppercase; cursor:pointer; transition:opacity 0.2s;
+  }
+  .admin-apply:hover { opacity:0.9; }
+
+  .saved-toast {
+    position:fixed; bottom:80px; right:24px; background:#1a4a2a; color:#6fcf97;
+    border:1px solid #2d6a3f; padding:10px 18px; border-radius:4px; font-size:12px;
+    letter-spacing:0.1em; z-index:9999; opacity:0; transform:translateY(8px);
+    transition:all 0.3s; pointer-events:none;
+  }
+  .saved-toast.show { opacity:1; transform:translateY(0); }
+
+  /* ── GUIDE STYLES ── */
+  .hero { background:var(--ocean); color:var(--white); padding:60px 32px 80px; position:relative; overflow:hidden; }
+  .hero::before { content:''; position:absolute; bottom:-1px; left:0; right:0; height:60px; background:var(--sand); clip-path:ellipse(55% 100% at 50% 100%); }
+  .hero::after { content:''; position:absolute; top:0; right:-100px; width:400px; height:400px; background:radial-gradient(circle,rgba(201,169,110,0.12) 0%,transparent 70%); pointer-events:none; }
+  .brand { font-family:'Cormorant Garamond',serif; font-size:13px; font-weight:400; letter-spacing:0.3em; text-transform:uppercase; color:var(--gold); margin-bottom:40px; display:flex; align-items:center; gap:12px; }
+  .brand::after { content:''; flex:1; height:1px; background:rgba(201,169,110,0.3); max-width:60px; }
+  .hero-maison { font-family:'Cormorant Garamond',serif; font-size:clamp(44px,10vw,72px); font-weight:300; line-height:1.0; margin-bottom:12px; }
+  .hero-maison em { font-style:italic; color:var(--gold); }
+  .hero-sub { font-size:13px; letter-spacing:0.2em; text-transform:uppercase; color:rgba(255,255,255,0.5); margin-bottom:32px; }
+  .hero-meta { display:flex; gap:12px; flex-wrap:wrap; }
+  .hero-tag { background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.15); padding:6px 14px; border-radius:2px; font-size:12px; letter-spacing:0.1em; text-transform:uppercase; color:rgba(255,255,255,0.7); }
+  .progress-bar { height:2px; background:var(--sand-dark); }
+  .progress-fill { height:100%; background:var(--gold); transition:width 0.4s ease; }
+  .steps-nav { display:flex; overflow-x:auto; background:var(--white); border-bottom:1px solid var(--sand-dark); scrollbar-width:none; position:sticky; top:0; z-index:100; }
+  .steps-nav::-webkit-scrollbar { display:none; }
+  .step-tab { flex:0 0 auto; padding:16px 20px; font-size:11px; letter-spacing:0.15em; text-transform:uppercase; cursor:pointer; border:none; background:none; color:var(--text-light); border-bottom:2px solid transparent; transition:all 0.2s; white-space:nowrap; font-family:'Jost',sans-serif; font-weight:400; }
+  .step-tab.active { color:var(--ocean); border-bottom-color:var(--gold); }
+  .container { max-width:680px; margin:0 auto; padding:48px 24px 80px; }
+  .section { display:none; animation:fadeUp 0.4s ease; }
+  .section.active { display:block; }
+  @keyframes fadeUp { from{opacity:0;transform:translateY(16px)} to{opacity:1;transform:translateY(0)} }
+  .section-label { font-size:11px; letter-spacing:0.3em; text-transform:uppercase; color:var(--gold); margin-bottom:12px; }
+  .section-title { font-family:'Cormorant Garamond',serif; font-size:36px; font-weight:300; line-height:1.1; color:var(--ocean); margin-bottom:32px; }
+  .code-reveal { background:var(--ocean); border-radius:4px; padding:32px; text-align:center; margin:32px 0; position:relative; overflow:hidden; }
+  .code-reveal::before { content:''; position:absolute; inset:0; background:linear-gradient(135deg,rgba(201,169,110,0.05) 0%,transparent 60%); }
+  .code-label { font-size:10px; letter-spacing:0.3em; text-transform:uppercase; color:rgba(255,255,255,0.4); margin-bottom:16px; }
+  .code-number { font-family:'Cormorant Garamond',serif; font-size:72px; font-weight:300; color:var(--gold); letter-spacing:0.2em; line-height:1; margin-bottom:8px; }
+  .code-instruction { font-size:12px; color:rgba(255,255,255,0.5); letter-spacing:0.1em; }
+  .steps-list { list-style:none; display:flex; flex-direction:column; gap:16px; margin:24px 0; }
+  .step-item { display:flex; gap:20px; align-items:flex-start; padding:20px; background:var(--white); border-radius:4px; border-left:3px solid var(--gold-light); }
+  .step-num { font-family:'Cormorant Garamond',serif; font-size:28px; font-weight:300; color:var(--gold); line-height:1; flex-shrink:0; width:32px; }
+  .step-content h4 { font-size:14px; font-weight:500; color:var(--ocean); margin-bottom:4px; }
+  .step-content p { font-size:13px; color:var(--text-light); line-height:1.6; }
+  .amenities-grid { display:grid; grid-template-columns:repeat(2,1fr); gap:12px; margin:24px 0; }
+  .amenity-card { background:var(--white); border-radius:4px; padding:18px 16px; display:flex; align-items:center; gap:12px; }
+  .amenity-icon { font-size:22px; flex-shrink:0; }
+  .amenity-info h5 { font-size:13px; font-weight:500; color:var(--ocean); margin-bottom:2px; }
+  .amenity-info span { font-size:11px; color:var(--text-light); }
+  .wifi-block { background:var(--ocean); border-radius:4px; padding:24px; display:flex; justify-content:space-between; align-items:center; gap:16px; margin:24px 0; flex-wrap:wrap; }
+  .wifi-label { font-size:11px; letter-spacing:0.2em; text-transform:uppercase; color:rgba(255,255,255,0.4); margin-bottom:6px; }
+  .wifi-value { font-family:'Cormorant Garamond',serif; font-size:24px; color:var(--gold); letter-spacing:0.05em; }
+  .rules-list { list-style:none; display:flex; flex-direction:column; border:1px solid var(--sand-dark); border-radius:4px; overflow:hidden; margin:24px 0; }
+  .rule-item { display:flex; align-items:flex-start; gap:16px; padding:18px 20px; background:var(--white); border-bottom:1px solid var(--sand-dark); }
+  .rule-item:last-child { border-bottom:none; }
+  .rule-icon { font-size:18px; flex-shrink:0; margin-top:1px; }
+  .rule-text { font-size:13px; color:var(--text); line-height:1.5; }
+  .rule-text strong { color:var(--ocean); font-weight:500; display:block; margin-bottom:2px; }
+  .checkout-list { list-style:none; display:flex; flex-direction:column; gap:10px; margin:24px 0; }
+  .checkout-item { display:flex; align-items:center; gap:14px; padding:14px 18px; background:var(--white); border-radius:4px; font-size:13px; color:var(--text); cursor:pointer; user-select:none; }
+  .checkbox { width:20px; height:20px; border:1.5px solid var(--sand-dark); border-radius:2px; flex-shrink:0; display:flex; align-items:center; justify-content:center; font-size:12px; color:transparent; transition:all 0.15s; }
+  .checkout-item.checked .checkbox { background:var(--gold); border-color:var(--gold); color:white; }
+  .checkout-item.checked .item-text { text-decoration:line-through; color:var(--text-light); }
+  .contact-card { background:var(--ocean); border-radius:4px; padding:32px; color:white; display:flex; flex-direction:column; gap:20px; margin:24px 0; }
+  .contact-intro { font-family:'Cormorant Garamond',serif; font-size:24px; font-weight:300; line-height:1.3; }
+  .contact-intro em { color:var(--gold); font-style:italic; }
+  .contact-links { display:flex; flex-direction:column; gap:12px; }
+  .contact-link { display:flex; align-items:center; gap:12px; color:rgba(255,255,255,0.8); text-decoration:none; font-size:14px; padding:12px 16px; background:rgba(255,255,255,0.07); border-radius:3px; }
+  .contact-link .cl-icon { font-size:18px; }
+  .nav-buttons { display:flex; gap:12px; margin-top:40px; }
+  .btn { padding:14px 28px; border:none; border-radius:2px; font-family:'Jost',sans-serif; font-size:12px; font-weight:400; letter-spacing:0.15em; text-transform:uppercase; cursor:pointer; transition:all 0.2s; }
+  .btn-primary { background:var(--ocean); color:white; flex:1; }
+  .btn-primary:hover { background:var(--ocean-mid); }
+  .btn-ghost { background:transparent; color:var(--text-light); border:1px solid var(--sand-dark); }
+  .divider { height:1px; background:var(--sand-dark); margin:32px 0; }
+  .info-box { background:rgba(201,169,110,0.12); border-left:3px solid var(--gold); border-radius:0 4px 4px 0; padding:16px 20px; font-size:13px; color:var(--text); line-height:1.6; margin:20px 0; }
+  .extras-grid { display:flex; flex-direction:column; gap:16px; margin:24px 0; }
+  .extra-card { background:var(--white); border-radius:4px; border:1px solid var(--sand-dark); overflow:hidden; text-decoration:none; color:var(--text); display:flex; align-items:stretch; transition:box-shadow 0.2s, transform 0.2s; }
+  .extra-card:hover { box-shadow:0 4px 20px rgba(0,0,0,0.08); transform:translateY(-2px); }
+  .extra-card-accent { width:6px; flex-shrink:0; background:var(--gold); }
+  .extra-card-body { padding:20px; flex:1; }
+  .extra-card-tag { font-size:10px; letter-spacing:0.2em; text-transform:uppercase; color:var(--gold); margin-bottom:6px; }
+  .extra-card-title { font-family:'Cormorant Garamond',serif; font-size:22px; font-weight:300; color:var(--ocean); margin-bottom:6px; line-height:1.2; }
+  .extra-card-desc { font-size:13px; color:var(--text-light); line-height:1.6; margin-bottom:12px; }
+  .extra-card-link { font-size:11px; letter-spacing:0.1em; text-transform:uppercase; color:var(--gold); display:flex; align-items:center; gap:6px; }
+  .extra-card-link::after { content:'→'; }
+  @media(max-width:480px){ .amenities-grid{grid-template-columns:1fr} #adminPanel{width:100%} }
+</style>
+</head>
+<body>
+
+<button id="adminToggle" onclick="toggleAdmin()">
+  <span class="dot"></span> Admin
+</button>
+<div class="saved-toast" id="savedToast">✓ Modifications appliquées</div>
+
+<!-- ══════════════ ADMIN PANEL ══════════════ -->
+<div id="adminPanel">
+  <div class="admin-header">
+    <div class="admin-header-top">
+      <div class="admin-brand">Sorel · Admin</div>
+      <button class="admin-close" onclick="toggleAdmin()">✕</button>
+    </div>
+    <div class="admin-title">Modifier le guide</div>
+  </div>
+
+  <div class="admin-tabs">
+    <button class="admin-tab active" onclick="showAdminPage(0)">Identité</button>
+    <button class="admin-tab" onclick="showAdminPage(1)">Arrivée</button>
+    <button class="admin-tab" onclick="showAdminPage(2)">Accès</button>
+    <button class="admin-tab" onclick="showAdminPage(3)">Équipements</button>
+    <button class="admin-tab" onclick="showAdminPage(4)">Règles</button>
+    <button class="admin-tab" onclick="showAdminPage(5)">Départ</button>
+    <button class="admin-tab" onclick="showAdminPage(6)">En Plus</button>
+    <button class="admin-tab" onclick="showAdminPage(7)">Contact</button>
+  </div>
+
+  <!-- ① IDENTITÉ -->
+  <div class="admin-page active" id="ap0">
+    <div class="admin-section">
+      <div class="admin-section-title">Maison</div>
+      <div class="field-group"><div class="field-label">Nom de la maison</div><input class="field-input" id="f_maisonName" value="Côté Plage"></div>
+      <div class="field-group"><div class="field-label">Localisation</div><input class="field-input" id="f_location" value="Baie Nettlé · Saint-Martin"></div>
+      <div class="field-group"><div class="field-label">Tags hero (séparés par | )</div><input class="field-input" id="f_tags" value="T4 · Plain-pied|Accès plage privée|Piscine|Parking sécurisé"></div>
+    </div>
+    <div class="admin-section">
+      <div class="admin-section-title">Horaires</div>
+      <div class="field-row">
+        <div class="field-group"><div class="field-label">Check-in à partir de</div><input class="field-input" id="f_checkin" value="15h00"></div>
+        <div class="field-group"><div class="field-label">Check-out avant</div><input class="field-input" id="f_checkout" value="11h00"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ② ARRIVÉE -->
+  <div class="admin-page" id="ap1">
+    <div class="admin-section">
+      <div class="admin-section-title">Message d'accueil</div>
+      <div class="field-group"><div class="field-label">Texte intro</div><textarea class="field-input" id="f_welcome">Nous sommes ravis de vous accueillir dans cette maison de plain-pied à Baie Nettlé. Ce guide vous accompagnera pas à pas pour une arrivée parfaite, en toute autonomie.</textarea></div>
+      <div class="field-group"><div class="field-label">Note info-box arrivée</div><textarea class="field-input" id="f_arrivalNote">En cas de problème à l'arrivée, contactez Sorel immédiatement via WhatsApp.</textarea></div>
+    </div>
+    <div class="admin-section">
+      <div class="admin-section-title">Étapes d'arrivée</div>
+      <div class="steps-editor" id="arrivalStepsEditor"></div>
+      <button class="add-btn" onclick="addStep('arrival')">+ Ajouter une étape</button>
+    </div>
+  </div>
+
+  <!-- ③ ACCÈS -->
+  <div class="admin-page" id="ap2">
+    <div class="admin-section">
+      <div class="admin-section-title">Boîte à clés</div>
+      <div class="field-group"><div class="field-label">Code d'accès</div><input class="field-input" id="f_code" value="9304" style="font-size:20px;letter-spacing:0.2em;text-align:center;"></div>
+      <div class="field-group"><div class="field-label">Instruction sous le code</div><input class="field-input" id="f_codeInstruction" value="Composez ce code, ouvrez le volet, récupérez la clé"></div>
+      <div class="field-group"><div class="field-label">Emplacement de la boîte</div><input class="field-input" id="f_keyLocation" value="à droite de la porte d'entrée principale, à hauteur de main"></div>
+      <div class="field-group"><div class="field-label">Note info-box accès</div><textarea class="field-input" id="f_accessNote">En cas de problème avec la boîte à clés, contactez Sorel immédiatement via WhatsApp.</textarea></div>
+    </div>
+    <div class="admin-section">
+      <div class="admin-section-title">Étapes d'accès</div>
+      <div class="steps-editor" id="accessStepsEditor"></div>
+      <button class="add-btn" onclick="addStep('access')">+ Ajouter une étape</button>
+    </div>
+  </div>
+
+  <!-- ④ ÉQUIPEMENTS -->
+  <div class="admin-page" id="ap3">
+    <div class="admin-section">
+      <div class="admin-section-title">Wi-Fi</div>
+      <div class="field-row">
+        <div class="field-group"><div class="field-label">Nom wifi</div><input class="field-input" id="f_wifiName" value="COTEPLAGESXM"></div>
+        <div class="field-group"><div class="field-label">Mot de passe</div><input class="field-input" id="f_wifiPass" value="sorel2026"></div>
+      </div>
+    </div>
+    <div class="admin-section">
+      <div class="admin-section-title">Note équipements</div>
+      <div class="field-group"><div class="field-label">Info-box équipements</div><textarea class="field-input" id="f_equipNote">Pour toute question sur les équipements (télécommandes, machines…), un manuel est disponible dans le tiroir du salon, ou contactez-nous via WhatsApp.</textarea></div>
+    </div>
+    <div class="admin-section">
+      <div class="admin-section-title">Équipements (icône · nom · description)</div>
+      <div class="amenity-editor" id="amenityEditor"></div>
+      <button class="add-btn" onclick="addAmenity()">+ Ajouter un équipement</button>
+    </div>
+  </div>
+
+  <!-- ⑤ RÈGLES -->
+  <div class="admin-page" id="ap4">
+    <div class="admin-section">
+      <div class="admin-section-title">Texte intro règles</div>
+      <div class="field-group"><textarea class="field-input" id="f_rulesIntro">Ces règles garantissent le respect du bien et la tranquillité de tous. Merci de les respecter scrupuleusement.</textarea></div>
+      <div class="field-group"><div class="field-label">Avertissement (info-box)</div><textarea class="field-input" id="f_rulesWarning">Le non-respect de ces règles peut entraîner des frais supplémentaires ou l'annulation du séjour sans remboursement.</textarea></div>
+    </div>
+    <div class="admin-section">
+      <div class="admin-section-title">Règles (icône · titre · description)</div>
+      <div class="rules-editor" id="rulesEditor"></div>
+      <button class="add-btn" onclick="addRule()">+ Ajouter une règle</button>
+    </div>
+  </div>
+
+  <!-- ⑥ DÉPART -->
+  <div class="admin-page" id="ap5">
+    <div class="admin-section">
+      <div class="admin-section-title">Textes départ</div>
+      <div class="field-group"><div class="field-label">Message de remerciement (info-box)</div><textarea class="field-input" id="f_thanksMsg">Merci d'avoir séjourné ici. Votre avis compte énormément pour nous — pensez à nous laisser un commentaire sur Airbnb ou Booking !</textarea></div>
+    </div>
+    <div class="admin-section">
+      <div class="admin-section-title">Checklist de départ</div>
+      <div class="checkout-editor" id="checkoutEditor"></div>
+      <button class="add-btn" onclick="addCheckoutItem()">+ Ajouter un élément</button>
+    </div>
+  </div>
+
+  <!-- ⑦ EN PLUS -->
+  <div class="admin-page" id="ap6">
+    <div class="admin-section">
+      <div class="admin-section-title">Liens utiles — En Plus</div>
+      <p style="font-size:11px;color:rgba(255,255,255,0.4);margin-bottom:16px;line-height:1.6;">Ces liens s'affichent sous forme de cartes cliquables dans la section "En Plus" du guide.</p>
+      <div class="field-group"><div class="field-label">Titre de la section</div><input class="field-input" id="f_extrasTitle" value="À votre service"></div>
+      <div class="field-group"><div class="field-label">Sous-titre</div><input class="field-input" id="f_extrasSub" value="Quelques ressources sélectionnées pour rendre votre séjour encore plus agréable."></div>
+    </div>
+  </div>
+
+  <!-- ⑧ CONTACT -->
+  <div class="admin-page" id="ap7">
+    <div class="admin-section">
+      <div class="admin-section-title">Message contact</div>
+      <div class="field-group"><div class="field-label">Phrase principale</div><textarea class="field-input" id="f_contactIntro">Votre gestionnaire Sorel est disponible 24h/24, 7j/7 pour tout besoin.</textarea></div>
+      <div class="field-group"><div class="field-label">Message final (bas de page)</div><input class="field-input" id="f_finalMsg" value="Bon séjour à Saint-Martin. 🌴"></div>
+    </div>
+    <div class="admin-section">
+      <div class="admin-section-title">Coordonnées</div>
+      <div class="field-group"><div class="field-label">Numéro WhatsApp (format international, sans +)</div><input class="field-input" id="f_whatsapp" value="590690000000"></div>
+      <div class="field-group"><div class="field-label">Libellé WhatsApp</div><input class="field-input" id="f_waLabel" value="WhatsApp — Réponse garantie sous 15 min"></div>
+      <div class="field-group"><div class="field-label">Email</div><input class="field-input" id="f_email" value="hello@sorel-sxm.com"></div>
+      <div class="field-group"><div class="field-label">Téléphone affiché</div><input class="field-input" id="f_phone" value="+590 690 00 00 00"></div>
+      <div class="field-group"><div class="field-label">Téléphone href (tel:)</div><input class="field-input" id="f_phonehref" value="+590690000000"></div>
+    </div>
+  </div>
+
+  <button class="admin-apply" onclick="applyChanges()">✓ Appliquer les modifications</button>
+</div>
+
+<!-- ══════════════ GUIDE ══════════════ -->
+<div class="hero">
+  <div class="brand">Sorel · Property Management</div>
+  <div class="hero-maison" id="g_maisonTitle">Côté <em>Plage</em></div>
+  <div class="hero-sub" id="g_heroSub">Baie Nettlé · Saint-Martin · Guide d'arrivée</div>
+  <div class="hero-meta" id="g_heroMeta">
+    <span class="hero-tag">T4 · Plain-pied</span>
+    <span class="hero-tag">Accès plage privée</span>
+    <span class="hero-tag">Piscine</span>
+    <span class="hero-tag">Parking sécurisé</span>
+  </div>
+</div>
+<div class="progress-bar"><div class="progress-fill" id="progressFill" style="width:16.6%"></div></div>
+
+<nav class="steps-nav">
+  <button class="step-tab active" onclick="showSection(0)">① Arrivée</button>
+  <button class="step-tab" onclick="showSection(1)">② Accès</button>
+  <button class="step-tab" onclick="showSection(2)">③ Équipements</button>
+  <button class="step-tab" onclick="showSection(3)">④ Règles</button>
+  <button class="step-tab" onclick="showSection(4)">⑤ En Plus</button>
+  <button class="step-tab" onclick="showSection(5)">⑥ Départ</button>
+  <button class="step-tab" onclick="showSection(6)">⑦ Contact</button>
+</nav>
+
+<div class="container">
+
+  <!-- S0 ARRIVÉE -->
+  <div class="section active" id="s0">
+    <div class="section-label">Étape 1 sur 6</div>
+    <h2 class="section-title">Bienvenue à<br><em style="font-style:italic;font-family:'Cormorant Garamond',serif" id="g_titleS0">Côté Plage.</em></h2>
+    <p style="font-size:14px;line-height:1.8;color:var(--text-light);margin-bottom:24px;" id="g_welcome">Nous sommes ravis de vous accueillir dans cette maison de plain-pied à Baie Nettlé. Ce guide vous accompagnera pas à pas pour une arrivée parfaite, en toute autonomie.</p>
+    <div class="info-box">
+      🕐 <strong>Heure d'arrivée :</strong> à partir de <strong id="g_checkin">15h00</strong><br>
+      🕓 <strong>Heure de départ :</strong> avant <strong id="g_checkout">11h00</strong>
+    </div>
+    <ul class="steps-list" id="g_arrivalSteps">
+      <li class="step-item"><span class="step-num">1</span><div class="step-content"><h4>Garez-vous</h4><p>Le parking sécurisé est à votre disposition directement à la maison.</p></div></li>
+      <li class="step-item"><span class="step-num">2</span><div class="step-content"><h4>Récupérez la clé</h4><p>La boîte à clés sécurisée se trouve à l'entrée de la maison. Le code vous est fourni à l'étape suivante.</p></div></li>
+      <li class="step-item"><span class="step-num">3</span><div class="step-content"><h4>Installez-vous</h4><p>La maison est prête pour votre arrivée. Si quelque chose ne vous convient pas, contactez-nous immédiatement.</p></div></li>
+    </ul>
+    <div class="info-box" id="g_arrivalNote">En cas de problème à l'arrivée, contactez Sorel immédiatement via WhatsApp.</div>
+    <div class="nav-buttons"><button class="btn btn-primary" onclick="showSection(1)">Suivant — Code d'accès →</button></div>
+  </div>
+
+  <!-- S1 ACCÈS -->
+  <div class="section" id="s1">
+    <div class="section-label">Étape 2 sur 6</div>
+    <h2 class="section-title">Votre code<br>d'accès.</h2>
+    <div class="code-reveal">
+      <div class="code-label">Code boîte à clés</div>
+      <div class="code-number" id="g_code">9304</div>
+      <div class="code-instruction" id="g_codeInstruction">Composez ce code, ouvrez le volet, récupérez la clé</div>
+    </div>
+    <ul class="steps-list" id="g_accessSteps">
+      <li class="step-item"><span class="step-num">①</span><div class="step-content"><h4>Localisez la boîte à clés</h4><p>Elle est fixée <span id="g_keyLocation">à droite de la porte d'entrée principale, à hauteur de main</span>.</p></div></li>
+      <li class="step-item"><span class="step-num">②</span><div class="step-content"><h4>Composez le code</h4><p>Entrez <strong id="g_code2">9304</strong>, le volet s'ouvre vers le bas.</p></div></li>
+      <li class="step-item"><span class="step-num">③</span><div class="step-content"><h4>Remettez la clé en place</h4><p>À votre départ, replacez impérativement la clé dans la boîte et refermez-la.</p></div></li>
+    </ul>
+    <div class="info-box" id="g_accessNote">En cas de problème avec la boîte à clés, contactez Sorel immédiatement via WhatsApp.</div>
+    <div class="nav-buttons">
+      <button class="btn btn-ghost" onclick="showSection(0)">← Retour</button>
+      <button class="btn btn-primary" onclick="showSection(2)">Suivant — Équipements →</button>
+    </div>
+  </div>
+
+  <!-- S2 ÉQUIPEMENTS -->
+  <div class="section" id="s2">
+    <div class="section-label">Étape 3 sur 6</div>
+    <h2 class="section-title">Vos équipements<br>& services.</h2>
+    <div class="amenities-grid" id="g_amenitiesGrid">
+      <div class="amenity-card"><div class="amenity-icon">🏖️</div><div class="amenity-info"><h5>Accès plage</h5><span>Accès direct Baie Nettlé</span></div></div>
+      <div class="amenity-card"><div class="amenity-icon">🏊</div><div class="amenity-info"><h5>Piscine</h5><span>Accès libre, entretenue</span></div></div>
+      <div class="amenity-card"><div class="amenity-icon">❄️</div><div class="amenity-info"><h5>Climatisation</h5><span>Dans chaque pièce</span></div></div>
+      <div class="amenity-card"><div class="amenity-icon">🌀</div><div class="amenity-info"><h5>Ventilateurs</h5><span>Dans toute la maison</span></div></div>
+      <div class="amenity-card"><div class="amenity-icon">📺</div><div class="amenity-info"><h5>Smart TV</h5><span>Netflix, YouTube…</span></div></div>
+      <div class="amenity-card"><div class="amenity-icon">⚡</div><div class="amenity-info"><h5>Fibre optique</h5><span>Haut débit inclus</span></div></div>
+      <div class="amenity-card"><div class="amenity-icon">👕</div><div class="amenity-info"><h5>Machine à laver</h5><span>+ Sèche-linge</span></div></div>
+      <div class="amenity-card"><div class="amenity-icon">🚗</div><div class="amenity-info"><h5>Parking</h5><span>Gratuit et sécurisé</span></div></div>
+    </div>
+    <div class="divider"></div>
+    <div class="section-label">Connexion Wi-Fi</div>
+    <div class="wifi-block">
+      <div><div class="wifi-label">Réseau</div><div class="wifi-value" id="g_wifiName">COTEPLAGESXM</div></div>
+      <div><div class="wifi-label">Mot de passe</div><div class="wifi-value" id="g_wifiPass">sorel2026</div></div>
+    </div>
+    <div class="info-box" id="g_equipNote">Pour toute question sur les équipements, un manuel est disponible dans le tiroir du salon.</div>
+    <div class="nav-buttons">
+      <button class="btn btn-ghost" onclick="showSection(1)">← Retour</button>
+      <button class="btn btn-primary" onclick="showSection(3)">Suivant — Règles →</button>
+    </div>
+  </div>
+
+  <!-- S3 RÈGLES -->
+  <div class="section" id="s3">
+    <div class="section-label">Étape 4 sur 6</div>
+    <h2 class="section-title">Les règles<br>de la maison.</h2>
+    <p style="font-size:13px;color:var(--text-light);margin-bottom:24px;line-height:1.7;" id="g_rulesIntro">Ces règles garantissent le respect du bien et la tranquillité de tous. Merci de les respecter scrupuleusement.</p>
+    <ul class="rules-list" id="g_rulesList">
+      <li class="rule-item"><span class="rule-icon">🚭</span><div class="rule-text"><strong>Non-fumeur à l'intérieur</strong>Strictement interdit de fumer à l'intérieur. La terrasse est autorisée.</div></li>
+      <li class="rule-item"><span class="rule-icon">🔕</span><div class="rule-text"><strong>Silence après 22h00</strong>Par respect du voisinage, tout bruit gênant est interdit après 22h.</div></li>
+      <li class="rule-item"><span class="rule-icon">🎉</span><div class="rule-text"><strong>Fêtes sur demande uniquement</strong>Toute réception doit être approuvée au préalable par Sorel.</div></li>
+      <li class="rule-item"><span class="rule-icon">🗑️</span><div class="rule-text"><strong>Poubelles au départ</strong>Merci de sortir les poubelles avant votre départ.</div></li>
+      <li class="rule-item"><span class="rule-icon">🛏️</span><div class="rule-text"><strong>Draps rassemblés au départ</strong>Regrouper draps et serviettes dans chaque chambre avant de partir.</div></li>
+      <li class="rule-item"><span class="rule-icon">👥</span><div class="rule-text"><strong>Capacité maximale respectée</strong>Le nombre d'occupants ne peut excéder celui déclaré à la réservation.</div></li>
+    </ul>
+    <div class="info-box" id="g_rulesWarning">⚠️ Le non-respect de ces règles peut entraîner des frais supplémentaires.</div>
+    <div class="nav-buttons">
+      <button class="btn btn-ghost" onclick="showSection(2)">← Retour</button>
+      <button class="btn btn-primary" onclick="showSection(4)">Suivant — En Plus →</button>
+    </div>
+  </div>
+
+  <!-- S4 EN PLUS -->
+  <div class="section" id="s4">
+    <div class="section-label">Étape 5 sur 7</div>
+    <h2 class="section-title" id="g_extrasTitle">À votre<br><em style="font-style:italic;font-family:'Cormorant Garamond',serif">service.</em></h2>
+    <p style="font-size:13px;color:var(--text-light);margin-bottom:24px;line-height:1.7;" id="g_extrasSub">Quelques ressources sélectionnées pour rendre votre séjour encore plus agréable.</p>
+
+    <div class="extras-grid">
+
+      <!-- Livraison -->
+      <a class="extra-card" href="https://www.delifood-sxm.com/d-fr/accueil" target="_blank">
+        <div class="extra-card-accent"></div>
+        <div class="extra-card-body">
+          <div class="extra-card-tag">Livraison à domicile</div>
+          <div class="extra-card-title">Delifood SXM</div>
+          <div class="extra-card-desc">Commandez repas, courses et bien plus directement livrés à la maison — restaurants, épiceries et services partenaires en un clic.</div>
+          <div class="extra-card-link">Accéder au service</div>
+        </div>
+      </a>
+
+      <!-- Supermarché -->
+      <a class="extra-card" href="https://maps.google.com/?q=Cadis+Market+Baie+Nettlé+Saint-Martin" target="_blank">
+        <div class="extra-card-accent"></div>
+        <div class="extra-card-body">
+          <div class="extra-card-tag">Courses & supermarché</div>
+          <div class="extra-card-title">Cadismarket Baie Nettlé</div>
+          <div class="extra-card-desc">Le supermarché le plus proche de la maison, idéal pour faire vos courses du quotidien — à quelques minutes à pied ou en voiture.</div>
+          <div class="extra-card-link">Voir sur la carte</div>
+        </div>
+      </a>
+
+      <!-- Office de tourisme -->
+      <a class="extra-card" href="https://www.st-martin.org/" target="_blank">
+        <div class="extra-card-accent"></div>
+        <div class="extra-card-body">
+          <div class="extra-card-tag">Tourisme & activités</div>
+          <div class="extra-card-title">Office de Tourisme Saint-Martin</div>
+          <div class="extra-card-desc">Découvrez les incontournables de l'île : plages, restaurants, activités nautiques, événements et bons plans locaux.</div>
+          <div class="extra-card-link">Explorer Saint-Martin</div>
+        </div>
+      </a>
+
+    </div>
+
+    <div class="info-box">💬 Besoin d'une recommandation personnalisée ? Contactez-nous — nous sommes votre concierge local !</div>
+
+    <div class="nav-buttons">
+      <button class="btn btn-ghost" onclick="showSection(3)">← Retour</button>
+      <button class="btn btn-primary" onclick="showSection(5)">Suivant — Checklist départ →</button>
+    </div>
+  </div>
+
+  <!-- S5 DÉPART -->
+  <div class="section" id="s5">
+    <div class="section-label">Étape 6 sur 7</div>
+    <h2 class="section-title">Votre checklist<br>de départ.</h2>
+    <p style="font-size:13px;color:var(--text-light);margin-bottom:24px;line-height:1.7;">Avant <strong id="g_checkoutLabel">11h00</strong>, merci de cocher chaque point.</p>
+    <ul class="checkout-list" id="g_checkoutList">
+      <li class="checkout-item" onclick="toggleCheck(this)"><div class="checkbox">✓</div><span class="item-text">Clé replacée dans la boîte à clés</span></li>
+      <li class="checkout-item" onclick="toggleCheck(this)"><div class="checkbox">✓</div><span class="item-text">Draps et serviettes rassemblés dans chaque chambre</span></li>
+      <li class="checkout-item" onclick="toggleCheck(this)"><div class="checkbox">✓</div><span class="item-text">Poubelles sorties et déposées dans les bacs</span></li>
+      <li class="checkout-item" onclick="toggleCheck(this)"><div class="checkbox">✓</div><span class="item-text">Climatisation et ventilateurs éteints</span></li>
+      <li class="checkout-item" onclick="toggleCheck(this)"><div class="checkbox">✓</div><span class="item-text">Lumières éteintes dans toutes les pièces</span></li>
+      <li class="checkout-item" onclick="toggleCheck(this)"><div class="checkbox">✓</div><span class="item-text">Fenêtres et volets fermés</span></li>
+      <li class="checkout-item" onclick="toggleCheck(this)"><div class="checkbox">✓</div><span class="item-text">Vaisselle faite et rangée</span></li>
+      <li class="checkout-item" onclick="toggleCheck(this)"><div class="checkbox">✓</div><span class="item-text">Effets personnels récupérés</span></li>
+      <li class="checkout-item" onclick="toggleCheck(this)"><div class="checkbox">✓</div><span class="item-text">Porte d'entrée verrouillée</span></li>
+    </ul>
+    <div class="info-box" id="g_thanksMsg">🙏 Merci d'avoir séjourné ici. Pensez à nous laisser un avis sur Airbnb ou Booking !</div>
+    <div class="nav-buttons">
+      <button class="btn btn-ghost" onclick="showSection(4)">← Retour</button>
+      <button class="btn btn-primary" onclick="showSection(6)">Suivant — Contact →</button>
+    </div>
+  </div>
+
+  <!-- S6 CONTACT -->
+  <div class="section" id="s6">
+    <div class="section-label">Étape 7 sur 7</div>
+    <h2 class="section-title">Une question ?<br>On est là.</h2>
+    <div class="contact-card">
+      <div class="contact-intro" id="g_contactIntro">Votre gestionnaire Sorel est disponible<br><em>24h/24, 7j/7</em> pour tout besoin.</div>
+      <div class="contact-links">
+        <a class="contact-link" id="g_waLink" href="https://wa.me/590690000000"><span class="cl-icon">💬</span><span id="g_waLabel">WhatsApp — Réponse garantie sous 15 min</span></a>
+        <a class="contact-link" id="g_emailLink" href="mailto:hello@sorel-sxm.com"><span class="cl-icon">✉️</span><span id="g_emailText">hello@sorel-sxm.com</span></a>
+        <a class="contact-link" id="g_phoneLink" href="tel:+590690000000"><span class="cl-icon">📞</span><span id="g_phoneText">+590 690 00 00 00</span></a>
+      </div>
+    </div>
+    <div class="divider"></div>
+    <div style="text-align:center;padding:20px 0 0;">
+      <div style="font-family:'Cormorant Garamond',serif;font-size:28px;color:var(--ocean);margin-bottom:8px;" id="g_finalMsg">Bon séjour à Saint-Martin. 🌴</div>
+      <div style="font-size:12px;letter-spacing:0.2em;text-transform:uppercase;color:var(--text-light);">Sorel · Property Management</div>
+    </div>
+    <div class="nav-buttons">
+      <button class="btn btn-ghost" onclick="showSection(5)">← Retour</button>
+      <button class="btn btn-primary" onclick="showSection(0)">↺ Revoir depuis le début</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── DATA STATE ──
+let state = {
+  arrivalSteps: [
+    { title: "Garez-vous", desc: "Le parking sécurisé est à votre disposition gratuitement dans la résidence." },
+    { title: "Récupérez la clé", desc: "La boîte à clés sécurisée se trouve à l'entrée de la maison. Le code vous est fourni à l'étape suivante. Le trousseau contient la clé de la porte d'entrée ainsi que le bip d'accès à la résidence." },
+    { title: "Installez-vous", desc: "La maison est prête pour votre arrivée. Si quelque chose ne vous convient pas, contactez-nous immédiatement." }
+  ],
+  accessSteps: [
+    { title: "Localisez la boîte à clés", desc: "Elle est fixée à droite de la porte d'entrée principale, à hauteur de main." },
+    { title: "Composez le code", desc: "Le volet s'ouvre vers le bas." },
+    { title: "Remettez la clé en place", desc: "À votre départ, replacez impérativement la clé dans la boîte et refermez-la." }
+  ],
+  amenities: [
+    { icon: "🏖️", name: "Accès plage", desc: "Accès direct Baie Nettlé" },
+    { icon: "🏊", name: "Piscine", desc: "Accès libre, entretenue" },
+    { icon: "❄️", name: "Climatisation", desc: "Dans chaque pièce" },
+    { icon: "🌀", name: "Ventilateurs", desc: "Dans toute la maison" },
+    { icon: "📺", name: "Smart TV", desc: "Netflix, YouTube…" },
+    { icon: "⚡", name: "Fibre optique", desc: "Haut débit inclus" },
+    { icon: "👕", name: "Machine à laver", desc: "+ Sèche-linge" },
+    { icon: "🚗", name: "Parking", desc: "Gratuit et sécurisé" }
+  ],
+  rules: [
+    { icon: "🚭", title: "Non-fumeur à l'intérieur", desc: "Strictement interdit de fumer à l'intérieur. La terrasse est autorisée." },
+    { icon: "🔕", title: "Silence après 22h00", desc: "Par respect du voisinage, tout bruit gênant est interdit après 22h." },
+    { icon: "🎉", title: "Fêtes sur demande uniquement", desc: "Toute réception doit être approuvée au préalable par Sorel." },
+    { icon: "🗑️", title: "Poubelles au départ", desc: "Merci de sortir les poubelles avant votre départ." },
+    { icon: "🛏️", title: "Draps rassemblés au départ", desc: "Regrouper draps et serviettes dans chaque chambre avant de partir." },
+    { icon: "👥", title: "Capacité maximale respectée", desc: "Le nombre d'occupants ne peut excéder celui déclaré à la réservation." }
+  ],
+  checkoutItems: [
+    "Clé replacée dans la boîte à clés",
+    "Draps et serviettes rassemblés dans chaque chambre",
+    "Poubelles sorties et déposées dans les bacs",
+    "Climatisation et ventilateurs éteints",
+    "Lumières éteintes dans toutes les pièces",
+    "Fenêtres et volets fermés",
+    "Vaisselle faite et rangée",
+    "Effets personnels récupérés",
+    "Porte d'entrée verrouillée"
+  ]
+};
+
+// ── GUIDE NAVIGATION ──
+const sections = document.querySelectorAll('.section');
+const tabs = document.querySelectorAll('.step-tab');
+function showSection(i) {
+  sections.forEach((s, j) => s.classList.toggle('active', i === j));
+  tabs.forEach((t, j) => t.classList.toggle('active', i === j));
+  document.getElementById('progressFill').style.width = ((i+1)/sections.length*100)+'%';
+  window.scrollTo({top:0, behavior:'smooth'});
+}
+function toggleCheck(item) { item.classList.toggle('checked'); }
+
+// ── ADMIN NAVIGATION ──
+function toggleAdmin() { document.getElementById('adminPanel').classList.toggle('open'); }
+const adminPages = document.querySelectorAll('.admin-page');
+const adminTabs = document.querySelectorAll('.admin-tab');
+function showAdminPage(i) {
+  adminPages.forEach((p, j) => p.classList.toggle('active', i === j));
+  adminTabs.forEach((t, j) => t.classList.toggle('active', i === j));
+}
+
+// Appliquer extras title/sub
+function applyExtras() {
+  const t = document.getElementById('f_extrasTitle');
+  const s = document.getElementById('f_extrasSub');
+  if(t) document.getElementById('g_extrasTitle').innerHTML = t.value + '<br><em style="font-style:italic;font-family:\'Cormorant Garamond\',serif">service.</em>';
+  if(s) document.getElementById('g_extrasSub').textContent = s.value;
+}
+
+// ── RENDER ADMIN EDITORS ──
+function renderArrivalStepsEditor() {
+  document.getElementById('arrivalStepsEditor').innerHTML = state.arrivalSteps.map((s, i) => `
+    <div class="step-editor-item">
+      <div class="field-group"><div class="field-label">Titre étape ${i+1}</div>
+        <input class="field-input" value="${s.title}" oninput="state.arrivalSteps[${i}].title=this.value">
+      </div>
+      <div class="field-group"><div class="field-label">Description</div>
+        <textarea class="field-input" oninput="state.arrivalSteps[${i}].desc=this.value">${s.desc}</textarea>
+      </div>
+      <button class="del-btn" onclick="removeStep('arrival',${i})">Supprimer</button>
+    </div>`).join('');
+}
+function renderAccessStepsEditor() {
+  document.getElementById('accessStepsEditor').innerHTML = state.accessSteps.map((s, i) => `
+    <div class="step-editor-item">
+      <div class="field-group"><div class="field-label">Titre étape ${i+1}</div>
+        <input class="field-input" value="${s.title}" oninput="state.accessSteps[${i}].title=this.value">
+      </div>
+      <div class="field-group"><div class="field-label">Description</div>
+        <textarea class="field-input" oninput="state.accessSteps[${i}].desc=this.value">${s.desc}</textarea>
+      </div>
+      <button class="del-btn" onclick="removeStep('access',${i})">Supprimer</button>
+    </div>`).join('');
+}
+function renderAmenityEditor() {
+  document.getElementById('amenityEditor').innerHTML = state.amenities.map((a, i) => `
+    <div class="amenity-row">
+      <input class="field-input" value="${a.icon}" oninput="state.amenities[${i}].icon=this.value" style="text-align:center;font-size:18px;">
+      <input class="field-input" value="${a.name}" oninput="state.amenities[${i}].name=this.value" placeholder="Nom">
+      <input class="field-input" value="${a.desc}" oninput="state.amenities[${i}].desc=this.value" placeholder="Description">
+      <button class="del-btn" onclick="removeAmenity(${i})">✕</button>
+    </div>`).join('');
+}
+function renderRulesEditor() {
+  document.getElementById('rulesEditor').innerHTML = state.rules.map((r, i) => `
+    <div class="step-editor-item">
+      <div class="field-row">
+        <div class="field-group"><div class="field-label">Icône</div>
+          <input class="field-input" value="${r.icon}" oninput="state.rules[${i}].icon=this.value" style="text-align:center;font-size:18px;">
+        </div>
+        <div class="field-group"><div class="field-label">Titre</div>
+          <input class="field-input" value="${r.title}" oninput="state.rules[${i}].title=this.value">
+        </div>
+      </div>
+      <div class="field-group"><div class="field-label">Description</div>
+        <textarea class="field-input" oninput="state.rules[${i}].desc=this.value">${r.desc}</textarea>
+      </div>
+      <button class="del-btn" onclick="removeRule(${i})">Supprimer</button>
+    </div>`).join('');
+}
+function renderCheckoutEditor() {
+  document.getElementById('checkoutEditor').innerHTML = state.checkoutItems.map((item, i) => `
+    <div class="checkout-row">
+      <input class="field-input" value="${item}" oninput="state.checkoutItems[${i}]=this.value">
+      <button class="del-btn" onclick="removeCheckoutItem(${i})">✕</button>
+    </div>`).join('');
+}
+
+// ── ADD / REMOVE ──
+function addStep(type) {
+  if(type==='arrival') { state.arrivalSteps.push({title:'Nouvelle étape',desc:'Description…'}); renderArrivalStepsEditor(); }
+  else { state.accessSteps.push({title:'Nouvelle étape',desc:'Description…'}); renderAccessStepsEditor(); }
+}
+function removeStep(type, i) {
+  if(type==='arrival') { state.arrivalSteps.splice(i,1); renderArrivalStepsEditor(); }
+  else { state.accessSteps.splice(i,1); renderAccessStepsEditor(); }
+}
+function addAmenity() { state.amenities.push({icon:'✨',name:'Nouvel équipement',desc:'Description'}); renderAmenityEditor(); }
+function removeAmenity(i) { state.amenities.splice(i,1); renderAmenityEditor(); }
+function addRule() { state.rules.push({icon:'📌',title:'Nouvelle règle',desc:'Description de la règle…'}); renderRulesEditor(); }
+function removeRule(i) { state.rules.splice(i,1); renderRulesEditor(); }
+function addCheckoutItem() { state.checkoutItems.push('Nouvel élément'); renderCheckoutEditor(); }
+function removeCheckoutItem(i) { state.checkoutItems.splice(i,1); renderCheckoutEditor(); }
+
+// ── APPLY ALL ──
+function applyChanges() {
+  const maisonName    = document.getElementById('f_maisonName').value.trim();
+  const location     = document.getElementById('f_location').value.trim();
+  const tags         = document.getElementById('f_tags').value.trim().split('|').filter(Boolean);
+  const checkin      = document.getElementById('f_checkin').value.trim();
+  const checkout     = document.getElementById('f_checkout').value.trim();
+  const welcome      = document.getElementById('f_welcome').value.trim();
+  const arrivalNote  = document.getElementById('f_arrivalNote').value.trim();
+  const code         = document.getElementById('f_code').value.trim();
+  const codeInstr    = document.getElementById('f_codeInstruction').value.trim();
+  const keyLoc       = document.getElementById('f_keyLocation').value.trim();
+  const accessNote   = document.getElementById('f_accessNote').value.trim();
+  const wifiName     = document.getElementById('f_wifiName').value.trim();
+  const wifiPass     = document.getElementById('f_wifiPass').value.trim();
+  const equipNote    = document.getElementById('f_equipNote').value.trim();
+  const rulesIntro   = document.getElementById('f_rulesIntro').value.trim();
+  const rulesWarn    = document.getElementById('f_rulesWarning').value.trim();
+  const thanksMsg    = document.getElementById('f_thanksMsg').value.trim();
+  const contactIntro = document.getElementById('f_contactIntro').value.trim();
+  const finalMsg     = document.getElementById('f_finalMsg').value.trim();
+  const wa           = document.getElementById('f_whatsapp').value.trim();
+  const waLabel      = document.getElementById('f_waLabel').value.trim();
+  const email        = document.getElementById('f_email').value.trim();
+  const phone        = document.getElementById('f_phone').value.trim();
+  const phonehref    = document.getElementById('f_phonehref').value.trim();
+
+  // Hero
+  const parts = maisonName.split(' ');
+  document.getElementById('g_maisonTitle').innerHTML = parts.length > 1
+    ? `${parts[0]} <em>${parts.slice(1).join(' ')}</em>` : maisonName;
+  document.getElementById('g_titleS0').textContent = maisonName + '.';
+  document.getElementById('g_heroSub').textContent = location + ' · Guide d\'arrivée';
+  document.getElementById('g_heroMeta').innerHTML = tags.map(t => `<span class="hero-tag">${t}</span>`).join('');
+
+  // Horaires
+  document.getElementById('g_checkin').textContent = checkin;
+  document.getElementById('g_checkout').textContent = checkout;
+  document.getElementById('g_checkoutLabel').textContent = checkout;
+
+  // Arrivée
+  document.getElementById('g_welcome').textContent = welcome;
+  document.getElementById('g_arrivalNote').textContent = arrivalNote;
+  document.getElementById('g_arrivalSteps').innerHTML = state.arrivalSteps.map((s,i) => `
+    <li class="step-item"><span class="step-num">${i+1}</span>
+    <div class="step-content"><h4>${s.title}</h4><p>${s.desc}</p></div></li>`).join('');
+
+  // Accès
+  document.getElementById('g_code').textContent = code;
+  document.getElementById('g_code2').textContent = code;
+  document.getElementById('g_codeInstruction').textContent = codeInstr;
+  document.getElementById('g_keyLocation').textContent = keyLoc;
+  document.getElementById('g_accessNote').textContent = accessNote;
+  document.getElementById('g_accessSteps').innerHTML = state.accessSteps.map((s,i) => `
+    <li class="step-item"><span class="step-num">${['①','②','③','④','⑤'][i]||i+1}</span>
+    <div class="step-content"><h4>${s.title}</h4><p>${s.desc}</p></div></li>`).join('');
+
+  // Équipements
+  document.getElementById('g_wifiName').textContent = wifiName;
+  document.getElementById('g_wifiPass').textContent = wifiPass;
+  document.getElementById('g_equipNote').textContent = equipNote;
+  document.getElementById('g_amenitiesGrid').innerHTML = state.amenities.map(a => `
+    <div class="amenity-card"><div class="amenity-icon">${a.icon}</div>
+    <div class="amenity-info"><h5>${a.name}</h5><span>${a.desc}</span></div></div>`).join('');
+
+  // Règles
+  document.getElementById('g_rulesIntro').textContent = rulesIntro;
+  document.getElementById('g_rulesWarning').textContent = '⚠️ ' + rulesWarn;
+  document.getElementById('g_rulesList').innerHTML = state.rules.map(r => `
+    <li class="rule-item"><span class="rule-icon">${r.icon}</span>
+    <div class="rule-text"><strong>${r.title}</strong>${r.desc}</div></li>`).join('');
+
+  // Départ
+  document.getElementById('g_thanksMsg').textContent = '🙏 ' + thanksMsg;
+  document.getElementById('g_checkoutList').innerHTML = state.checkoutItems.map(item => `
+    <li class="checkout-item" onclick="toggleCheck(this)">
+    <div class="checkbox">✓</div><span class="item-text">${item}</span></li>`).join('');
+
+  // Contact
+  document.getElementById('g_contactIntro').innerHTML = contactIntro.replace('24h/24, 7j/7','<em>24h/24, 7j/7</em>');
+  document.getElementById('g_finalMsg').textContent = finalMsg;
+  document.getElementById('g_waLink').href = 'https://wa.me/'+wa;
+  document.getElementById('g_waLabel').textContent = waLabel;
+  document.getElementById('g_emailLink').href = 'mailto:'+email;
+  document.getElementById('g_emailText').textContent = email;
+  document.getElementById('g_phoneLink').href = 'tel:'+phonehref;
+  document.getElementById('g_phoneText').textContent = phone;
+
+  // Extras
+  applyExtras();
+  const toast = document.getElementById('savedToast');
+  toast.classList.add('show');
+  setTimeout(() => toast.classList.remove('show'), 2500);
+}
+
+// ── INIT ──
+renderArrivalStepsEditor();
+renderAccessStepsEditor();
+renderAmenityEditor();
+renderRulesEditor();
+renderCheckoutEditor();
+</script>
+</body>
+</html>
